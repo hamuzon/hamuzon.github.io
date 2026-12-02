@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="選択肢を自由に編集して回せる、シンプルなオンラインルーレット。">
+  <link rel="canonical" href="https://mono.hamusata.f5.si/roulette/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>ルーレット / Roulette</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="intro">
+      <h1><span class="material-symbols-rounded" aria-hidden="true">casino</span> ルーレット</h1>
+    </section>
+
+    <div class="workspace">
+      <section class="wheel-card" aria-label="ルーレット">
+        <div class="result" id="result" aria-live="polite" aria-atomic="true">
+          <span class="result-label">結果</span>
+          <span class="result-value" id="result-value">まだ決まっていません</span>
+        </div>
+        <div class="wheel-area">
+          <div class="wheel-pointer" aria-hidden="true"></div>
+          <svg id="wheel" class="wheel" viewBox="0 0 500 500" role="img" aria-label="選択肢のルーレット">
+            <g id="wheel-rotor"></g>
+          </svg>
+          <button class="wheel-center" id="spin-button" type="button" aria-label="ルーレットを回す">
+            <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
+            <span>回す</span>
+          </button>
+        </div>
+        <div class="spin-area">
+          <p class="spin-hint" id="spin-hint">ボタンを押してスタート</p>
+        </div>
+      </section>
+
+      <section class="options-card" id="options-card" aria-labelledby="options-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="options-title">選択肢を編集</h2>
+          </div>
+          <span class="count-badge" id="option-count">0 個</span>
+        </div>
+
+        <div class="bulk-entry">
+          <label class="field-label" for="bulk-options">候補をまとめて入力</label>
+          <textarea id="bulk-options" class="bulk-input" rows="4" placeholder="1行に1つずつ入力"></textarea>
+          <div class="bulk-actions">
+            <button class="add-button bulk-add" id="bulk-add" type="button">候補をまとめて追加</button>
+          </div>
+          <p class="options-message" id="options-message" aria-live="polite"></p>
+        </div>
+
+        <div class="list-heading">
+          <span class="field-label">選択肢 <span class="muted">（文字をタップして編集）</span></span>
+          <span class="list-shortcut"><span class="material-symbols-rounded" aria-hidden="true">drag_indicator</span> 自由にカスタマイズ</span>
+        </div>
+        <ul class="option-list" id="option-list" aria-label="ルーレットの選択肢"></ul>
+        <button class="add-button" id="add-button" type="button">
+          <span class="material-symbols-rounded" aria-hidden="true">add</span>
+          選択肢を追加
+        </button>
+        <div class="option-actions">
+          <button class="utility-button" id="shuffle-options" type="button">候補をシャッフル</button>
+          <button class="utility-button" id="remove-duplicates" type="button">重複を削除</button>
+          <button class="utility-button" id="sort-options" type="button">並び替え</button>
+          <button class="utility-button clear-options" id="clear-options" type="button">全消去</button>
+          <button class="utility-button reset-settings" id="reset-settings" type="button">初期値に戻す</button>
+        </div>
+
+        <div class="settings">
+          <h3 class="settings-title">設定</h3>
+          <div class="speed-setting">
+            <span class="toggle-title" id="spin-speed-label">回転スピード</span>
+            <div class="speed-options" role="group" aria-labelledby="spin-speed-label">
+              <button class="speed-button" type="button" data-speed="slow" aria-pressed="false">低速</button>
+              <button class="speed-button" type="button" data-speed="normal" aria-pressed="true">通常</button>
+              <button class="speed-button" type="button" data-speed="fast" aria-pressed="false">高速</button>
+              <button class="speed-button" type="button" data-speed="instant" aria-pressed="false">即結果</button>
+            </div>
+          </div>
+          <label class="toggle-row" for="remove-winner">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">remove_circle</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">当たった項目を次回から除外</span>
+            </span>
+            <input id="remove-winner" class="toggle-input" type="checkbox">
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="history-enabled">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">history</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">ルーレット履歴を保存</span>
+            </span>
+            <input id="history-enabled" class="toggle-input" type="checkbox">
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="clear-history-on-reset">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">delete_sweep</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">初期値に戻す時にルーレット履歴を消す</span>
+            </span>
+            <input id="clear-history-on-reset" class="toggle-input" type="checkbox" checked>
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="needle-wobble">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">vibration</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">回転中に針を左右に揺らす</span>
+            </span>
+            <input id="needle-wobble" class="toggle-input" type="checkbox">
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+          <div class="export-actions">
+            <button class="utility-button" id="save-image" type="button">画像にする</button>
+            <button class="utility-button" id="save-video" type="button">動画にする</button>
+          </div>
+          <progress class="export-progress" id="export-progress" max="100" value="0" aria-label="生成の進行状況" hidden></progress>
+          <p class="export-message" id="export-message" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+
+    <section class="history-card" id="history-card" aria-labelledby="history-title" hidden>
+      <div class="history-heading">
+        <div class="section-heading">
+          <span class="history-icon"><span class="material-symbols-rounded" aria-hidden="true">history</span></span>
+          <div>
+            <p class="eyebrow section-eyebrow">これまでの結果</p>
+            <h2 id="history-title">最近の結果</h2>
+          </div>
+        </div>
+        <button class="text-button" id="clear-history" type="button">
+          <span class="material-symbols-rounded" aria-hidden="true">delete_sweep</span>
+          履歴を消去
+        </button>
+      </div>
+      <ol class="history-list" id="history-list"></ol>
+      <p class="empty-history" id="empty-history">まだ履歴はありません。ルーレットを回してみましょう。</p>
+    </section>
+
+    <button class="edit-toggle" id="edit-toggle" type="button" aria-label="選択肢を編集" aria-controls="options-card" aria-expanded="false">
+      <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+    </button>
+    <footer class="footer"><span id="footer-copy"></span></footer>
+  </main>
+  <script src="./script.js"></script>
+</body>
+</html>

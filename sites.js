@@ -34,7 +34,7 @@ const sitesData = {
     { href: "https://hamusata.f5.si/wish", text: "🎋 短冊メーカー / Tanzaku Maker ✨", openInSameTab: true },
     { href: "https://hamusata.f5.si/tsukimi/", text: "お月見🎑 / tsukimi🎑", openInSameTab: true },
     { href: "https://mono.hamusata.f5.si/", text: "コード置き場 / Cord storage", openInSameTab: true },
-    { href: "https://mono.hamusata.f5.si/roulette/", text: "🎰 ルーレット / Roulette", openInSameTab: true },
+    { href: "https://mono.hamusata.f5.si/roulette/", text: "ルーレット / Roulette", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/", text: "⏱️ TIME tools - @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/progress/", text: "⏱️ 時間・何%一覧 / Time Progress | - Time tools @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/metronome/", text: "メトロノーム / Metronome | - Time tools @hamusata", openInSameTab: true },
