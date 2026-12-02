@@ -34,7 +34,7 @@ const sitesData = {
     { href: "https://hamusata.f5.si/wish", text: "🎋 短冊メーカー / Tanzaku Maker ✨", openInSameTab: true },
     { href: "https://hamusata.f5.si/tsukimi/", text: "お月見🎑 / tsukimi🎑", openInSameTab: true },
     { href: "https://mono.hamusata.f5.si/", text: "コード置き場 / Cord storage", openInSameTab: true },
-    { href: "https://mono.hamusata.f5.si/roulette/", text: "ルーレット / Roulette", openInSameTab: true },
+    { href: "https://mono.hamusata.f5.si/roulette/", text: "🎰 ルーレット / Roulette ⚂", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/", text: "⏱️ TIME tools - @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/progress/", text: "⏱️ 時間・何%一覧 / Time Progress | - Time tools @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/metronome/", text: "メトロノーム / Metronome | - Time tools @hamusata", openInSameTab: true },
@@ -86,7 +86,8 @@ const sitesData = {
     { href: "https://hamuzon.github.io/time-tools/alarm/", text: "⏰アラーム / Alarm 🔔 | - Time tools @hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/time-tools/world-clock/", text: "🌍世界時計 / World Clock 🕒 | - Time tools @hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/time-tools/pomodoro/", text: "🍅ポモドーロ / Pomodoro 🍅 | - Time tools @hamuzon", openInSameTab: true },
-    { href: "https://hamuzon.github.io/new-year-countdown/", text: "🎍 新年までのカウントダウン / New Year Countdown 🌅", openInSameTab: true }
+    { href: "https://hamuzon.github.io/new-year-countdown/", text: "🎍 新年までのカウントダウン / New Year Countdown 🌅", openInSameTab: true },
+    { href: "https://hamuzon.github.io/roulette/", text: "🎰 ルーレット / Roulette ⚂", openInSameTab: true }
   ],
 
   wwwLinkSF5Si: [
