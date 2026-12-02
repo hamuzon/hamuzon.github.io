@@ -122,6 +122,22 @@
             <input id="needle-wobble" class="toggle-input" type="checkbox">
             <span class="toggle-switch" aria-hidden="true"></span>
           </label>
+          <label class="toggle-row" for="sound-enabled">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">volume_up</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">効果音を鳴らす</span>
+            </span>
+            <input id="sound-enabled" class="toggle-input" type="checkbox" checked>
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+          <div class="range-row">
+            <span class="toggle-icon" id="sound-volume-icon"><span class="material-symbols-rounded" aria-hidden="true">volume_down</span></span>
+            <label class="toggle-copy" for="sound-volume">
+              <span class="toggle-title">音量</span>
+            </label>
+            <input id="sound-volume" class="volume-range" type="range" min="0" max="100" step="5" value="100" aria-label="効果音の音量">
+            <output id="sound-volume-value" class="volume-value" for="sound-volume">100%</output>
+          </div>
           <label class="toggle-row" for="saves-enabled">
             <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">bookmark_add</span></span>
             <span class="toggle-copy">

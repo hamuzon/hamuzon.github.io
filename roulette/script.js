@@ -6,6 +6,7 @@
   const MAX_SAVES = 20;
   const MAX_OPTIONS = 300;
   const MAX_OPTION_LENGTH = 2000;
+  const MAX_WEIGHT = 100;
   const MIN_OPTIONS_TO_SPIN = 1;
   const MIN_OPTIONS_FOR_TOOLS = 2;
   const SPIN_DURATIONS = { slow: 8000, normal: 5200, fast: 2600 };
@@ -39,6 +40,10 @@
   const removeWinner = document.getElementById("remove-winner");
   const needleWobble = document.getElementById("needle-wobble");
   const savesEnabled = document.getElementById("saves-enabled");
+  const soundEnabled = document.getElementById("sound-enabled");
+  const soundVolume = document.getElementById("sound-volume");
+  const soundVolumeValue = document.getElementById("sound-volume-value");
+  const soundVolumeIcon = document.querySelector("#sound-volume-icon .material-symbols-rounded");
   const savedData = document.querySelector(".saved-data");
   const wheelCard = document.querySelector(".wheel-card");
   const speedButtons = document.querySelectorAll(".speed-button");
@@ -92,6 +97,144 @@
     return min >= 0.8 && max - min <= 0.18 ? "#2b2933" : "#fff";
   }
 
+  function normalizeWeight(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? Math.max(1, Math.min(MAX_WEIGHT, Math.round(numeric))) : 1;
+  }
+
+  function normalizeVolume(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? Math.max(0, Math.min(100, Math.round(numeric))) : 100;
+  }
+
+  function volumeScale() {
+    return Math.pow(normalizeVolume(state.volume) / 100, 1.5);
+  }
+
+  function updateSoundVolumeUI() {
+    state.volume = normalizeVolume(state.volume);
+    soundVolume.value = String(state.volume);
+    soundVolumeValue.textContent = `${state.volume}%`;
+    const muted = !state.soundEnabled || state.volume === 0;
+    soundVolumeIcon.textContent = muted ? "volume_off" : state.volume >= 50 ? "volume_up" : "volume_down";
+    soundVolume.disabled = !state.soundEnabled;
+    const row = soundVolume.closest(".range-row");
+    if (row) {
+      row.classList.toggle("is-disabled", !state.soundEnabled);
+      row.classList.toggle("is-muted", muted);
+    }
+  }
+
+  function weightAt(index) {
+    return state.weights[index] || 1;
+  }
+
+  function totalWeight() {
+    return state.options.reduce((sum, _, index) => sum + weightAt(index), 0);
+  }
+
+  let audioContext = null;
+  let clickBuffer = null;
+  let spinSoundFrame = 0;
+
+  function getAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioContext) audioContext = new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume();
+    return audioContext;
+  }
+
+  function getClickBuffer(context) {
+    if (clickBuffer) return clickBuffer;
+    const length = Math.max(1, Math.floor(context.sampleRate * 0.03));
+    clickBuffer = context.createBuffer(1, length, context.sampleRate);
+    const data = clickBuffer.getChannelData(0);
+    for (let index = 0; index < length; index += 1) {
+      data[index] = (Math.random() * 2 - 1) * Math.pow(1 - index / length, 3);
+    }
+    return clickBuffer;
+  }
+
+  function playClick() {
+    if (!state.soundEnabled) return;
+    const context = getAudioContext();
+    if (!context) return;
+    const scale = volumeScale();
+    if (scale <= 0) return;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(640, now);
+    oscillator.frequency.exponentialRampToValueAtTime(920, now + 0.03);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.012 * scale, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.06);
+  }
+
+  function playTick(progress) {
+    if (!state.soundEnabled) return;
+    const context = getAudioContext();
+    if (!context) return;
+    const scale = volumeScale();
+    if (scale <= 0) return;
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    source.buffer = getClickBuffer(context);
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1700 + Math.random() * 700;
+    filter.Q.value = 1.1;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.028 * scale * (1 - progress * 0.55), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+    source.connect(filter).connect(gain).connect(context.destination);
+    source.start(now);
+    source.stop(now + 0.035);
+  }
+
+  function playResult() {
+    if (!state.soundEnabled) return;
+    const context = getAudioContext();
+    if (!context) return;
+    const scale = volumeScale();
+    if (scale <= 0) return;
+    const now = context.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+      const start = now + index * 0.085;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.011 * scale, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.38);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.42);
+    });
+  }
+
+  function startSpinSound(duration) {
+    if (!state.soundEnabled || duration <= 0) return;
+    const startedAt = performance.now();
+    let nextTick = 0;
+    cancelAnimationFrame(spinSoundFrame);
+    function pulse(now) {
+      const progress = Math.min((now - startedAt) / duration, 1);
+      if (now >= nextTick) {
+        playTick(progress);
+        nextTick = now + 42 + 190 * progress * progress;
+      }
+      if (progress < 1) spinSoundFrame = requestAnimationFrame(pulse);
+    }
+    spinSoundFrame = requestAnimationFrame(pulse);
+  }
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -100,6 +243,7 @@
         return {
           options,
           colors: options.map((_, index) => normalizeColor(Array.isArray(saved.colors) ? saved.colors[index] : "", index)),
+          weights: options.map((_, index) => normalizeWeight(Array.isArray(saved.weights) ? saved.weights[index] : 1)),
           history: Array.isArray(saved.history)
             ? saved.history.filter(item => item && typeof item.value === "string").slice(0, 8)
             : [],
@@ -108,13 +252,15 @@
           spinSpeed: ["slow", "normal", "fast", "instant"].includes(saved.spinSpeed) ? saved.spinSpeed : "normal",
           needleWobble: saved.needleWobble === true,
           removeWinner: saved.removeWinner === true,
-          saveEnabled: saved.saveEnabled === true
+          saveEnabled: saved.saveEnabled === true,
+          soundEnabled: saved.soundEnabled !== false,
+          volume: normalizeVolume(saved.volume)
         };
       }
     } catch (error) {
       console.warn("ルーレットの保存データを読み込めませんでした。", error);
     }
-    return { options: [...DEFAULT_OPTIONS], colors: defaultColors(DEFAULT_OPTIONS.length), history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false };
+    return { options: [...DEFAULT_OPTIONS], colors: defaultColors(DEFAULT_OPTIONS.length), weights: DEFAULT_OPTIONS.map(() => 1), history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false, soundEnabled: true, volume: 100 };
   }
 
   function saveState() {
@@ -142,6 +288,7 @@
               result: typeof item.result === "string" ? item.result : "",
               options,
               colors: options.map((_, index) => normalizeColor(Array.isArray(item.colors) ? item.colors[index] : "", index)),
+              weights: options.map((_, index) => normalizeWeight(Array.isArray(item.weights) ? item.weights[index] : 1)),
               history: Array.isArray(item.history)
                 ? item.history.filter(entry => entry && typeof entry.value === "string").slice(0, 8)
                 : [],
@@ -151,7 +298,9 @@
                 spinSpeed: item.settings && ["slow", "normal", "fast", "instant"].includes(item.settings.spinSpeed) ? item.settings.spinSpeed : "normal",
                 needleWobble: Boolean(item.settings && item.settings.needleWobble === true),
                 removeWinner: Boolean(item.settings && item.settings.removeWinner === true),
-                saveEnabled: Boolean(item.settings && item.settings.saveEnabled === true)
+                saveEnabled: Boolean(item.settings && item.settings.saveEnabled === true),
+                soundEnabled: !(item.settings && item.settings.soundEnabled === false),
+                volume: normalizeVolume(item.settings && item.settings.volume)
               }
             };
           });
@@ -179,6 +328,7 @@
       result: resultValue.textContent === "まだ決まっていません" ? "" : resultValue.textContent,
       options: [...state.options],
       colors: [...state.colors],
+      weights: [...state.weights],
       history: state.history.map(entry => ({ value: entry.value, time: entry.time })),
       settings: {
         historyEnabled: state.historyEnabled,
@@ -186,7 +336,9 @@
         spinSpeed: state.spinSpeed,
         needleWobble: state.needleWobble,
         removeWinner: state.removeWinner,
-        saveEnabled: state.saveEnabled
+        saveEnabled: state.saveEnabled,
+        soundEnabled: state.soundEnabled,
+        volume: state.volume
       }
     };
   }
@@ -212,6 +364,7 @@
     if (!snapshot) return;
     state.options = [...snapshot.options];
     state.colors = snapshot.options.map((_, index) => normalizeColor(Array.isArray(snapshot.colors) ? snapshot.colors[index] : "", index));
+    state.weights = snapshot.options.map((_, index) => normalizeWeight(Array.isArray(snapshot.weights) ? snapshot.weights[index] : 1));
     state.history = snapshot.history.map(entry => ({ value: entry.value, time: entry.time }));
     state.historyEnabled = snapshot.settings.historyEnabled;
     state.clearHistoryOnReset = snapshot.settings.clearHistoryOnReset;
@@ -219,6 +372,8 @@
     state.needleWobble = snapshot.settings.needleWobble;
     state.removeWinner = snapshot.settings.removeWinner;
     state.saveEnabled = snapshot.settings.saveEnabled;
+    state.soundEnabled = snapshot.settings.soundEnabled !== false;
+    state.volume = normalizeVolume(snapshot.settings.volume);
     resultValue.textContent = snapshot.result || "まだ決まっていません";
     bulkOptions.value = "";
     render();
@@ -251,6 +406,13 @@
         const text = document.createElement("span");
         text.textContent = value || "（空欄）";
         chip.append(dot, text);
+        const weight = normalizeWeight(Array.isArray(snapshot.weights) ? snapshot.weights[index] : 1);
+        if (weight !== 1) {
+          const weightText = document.createElement("span");
+          weightText.className = "save-preview-weight";
+          weightText.textContent = `×${weight}`;
+          chip.append(weightText);
+        }
         options.append(chip);
       });
     } else {
@@ -485,10 +647,10 @@
       recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || videoFormat.mimeType }));
     });
 
-    const winnerIndex = Math.floor(Math.random() * state.options.length);
+    const winnerIndex = pickWinnerIndex();
     const winner = state.options[winnerIndex];
     const startAngle = ((rotation % 360) + 360) % 360;
-    const targetAngle = getTargetAngle(winnerIndex, state.options.length);
+    const targetAngle = getTargetAngle(winnerIndex);
     const adjustment = (targetAngle - startAngle + 360) % 360;
     const endAngle = startAngle + 360 * 6 + adjustment;
     const duration = state.spinSpeed === "instant" ? 1400 : SPIN_DURATIONS[state.spinSpeed];
@@ -567,10 +729,13 @@
       return;
     }
 
-    const step = 360 / count;
+    const total = totalWeight();
+    let angleCursor = -90;
     state.options.forEach((label, index) => {
-      const start = -90 + index * step;
-      const end = start + step;
+      const angle = 360 * weightAt(index) / total;
+      const start = angleCursor;
+      const end = start + angle;
+      angleCursor = end;
       const startRadians = start * Math.PI / 180;
       const endRadians = end * Math.PI / 180;
       const x1 = 250 + 238 * Math.cos(startRadians);
@@ -580,14 +745,14 @@
       const sliceColor = colorFor(index);
       const textColor = readableTextColor(sliceColor);
       const path = createSvgElement("path", {
-        d: `M 250 250 L ${x1} ${y1} A 238 238 0 ${step > 180 ? 1 : 0} 1 ${x2} ${y2} Z`,
+        d: `M 250 250 L ${x1} ${y1} A 238 238 0 ${angle > 180 ? 1 : 0} 1 ${x2} ${y2} Z`,
         fill: sliceColor,
         stroke: "#fff",
         "stroke-width": 3
       });
       rotor.append(path);
 
-      const middle = start + step / 2;
+      const middle = start + angle / 2;
       const radians = middle * Math.PI / 180;
       const labelText = createSvgElement("text", {
         x: 250 + 154 * Math.cos(radians),
@@ -718,6 +883,9 @@
     if (state.colors.length !== state.options.length) {
       state.colors = state.options.map((_, index) => colorFor(index));
     }
+    if (!Array.isArray(state.weights) || state.weights.length !== state.options.length) {
+      state.weights = state.options.map((_, index) => normalizeWeight(state.weights?.[index]));
+    }
     list.replaceChildren();
     state.options.forEach((value, index) => {
       const item = document.createElement("li");
@@ -752,6 +920,38 @@
         }
       });
 
+      const ratio = document.createElement("label");
+      ratio.className = "option-ratio";
+      const ratioLabel = document.createElement("span");
+      ratioLabel.className = "option-ratio-label";
+      ratioLabel.textContent = "比率";
+
+      const weightInput = document.createElement("input");
+      weightInput.className = "option-weight";
+      weightInput.type = "number";
+      weightInput.min = "1";
+      weightInput.max = String(MAX_WEIGHT);
+      weightInput.step = "1";
+      weightInput.value = String(weightAt(index));
+      weightInput.disabled = controlsDisabled;
+      weightInput.title = "比率（大きいほど当たりやすい）";
+      weightInput.setAttribute("aria-label", `${value || `選択肢 ${index + 1}`}の比率`);
+      weightInput.addEventListener("input", () => {
+        const next = Number(weightInput.value);
+        if (Number.isFinite(next) && next >= 1) {
+          state.weights[index] = normalizeWeight(next);
+          renderWheel();
+          saveState();
+        }
+      });
+      weightInput.addEventListener("blur", () => {
+        state.weights[index] = normalizeWeight(weightInput.value);
+        weightInput.value = String(state.weights[index]);
+        renderWheel();
+        saveState();
+      });
+      ratio.append(ratioLabel, weightInput);
+
       const remove = document.createElement("button");
       remove.className = "remove-option";
       remove.type = "button";
@@ -761,9 +961,10 @@
       remove.addEventListener("click", () => {
         state.options.splice(index, 1);
         state.colors.splice(index, 1);
+        state.weights.splice(index, 1);
         render();
       });
-      item.append(dot, input, remove);
+      item.append(dot, input, ratio, remove);
       list.append(item);
     });
 
@@ -775,6 +976,7 @@
     removeDuplicatesButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
     sortButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
     clearOptionsButton.disabled = controlsDisabled || state.options.length === 0;
+    resetOptionsButton.disabled = controlsDisabled;
     resetSettingsButton.disabled = controlsDisabled;
     manualSaveButton.disabled = controlsDisabled;
     const hasResult = resultValue.textContent !== "まだ決まっていません";
@@ -790,6 +992,8 @@
     removeWinner.checked = state.removeWinner;
     needleWobble.checked = state.needleWobble;
     savesEnabled.checked = state.saveEnabled;
+    soundEnabled.checked = state.soundEnabled;
+    updateSoundVolumeUI();
     savedData.hidden = !state.saveEnabled;
     wheelCard.classList.toggle("wobble-enabled", state.needleWobble);
     speedButtons.forEach(button => {
@@ -827,10 +1031,23 @@
     document.getElementById("clear-history").disabled = state.history.length === 0;
   }
 
-  function getTargetAngle(winnerIndex, count) {
-    if (count <= 1) return Math.random() * 360;
-    const step = 360 / count;
-    return (360 - ((winnerIndex + 0.5) * step % 360)) % 360;
+  function pickWinnerIndex() {
+    const total = totalWeight();
+    let ticket = Math.random() * total;
+    for (let index = 0; index < state.options.length; index += 1) {
+      ticket -= weightAt(index);
+      if (ticket < 0) return index;
+    }
+    return state.options.length - 1;
+  }
+
+  function getTargetAngle(winnerIndex) {
+    if (state.options.length <= 1) return Math.random() * 360;
+    const total = totalWeight();
+    let before = 0;
+    for (let index = 0; index < winnerIndex; index += 1) before += weightAt(index);
+    const center = before + weightAt(winnerIndex) / 2;
+    return (360 - ((center / total) * 360 % 360)) % 360;
   }
 
   function spin() {
@@ -842,9 +1059,9 @@
     spinHint.textContent = "";
     renderOptions();
 
-    const winnerIndex = Math.floor(Math.random() * state.options.length);
+    const winnerIndex = pickWinnerIndex();
     const currentAngle = ((rotation % 360) + 360) % 360;
-    const targetAngle = getTargetAngle(winnerIndex, state.options.length);
+    const targetAngle = getTargetAngle(winnerIndex);
     const adjustment = (targetAngle - currentAngle + 360) % 360;
 
     if (state.spinSpeed === "instant") {
@@ -859,6 +1076,7 @@
     rotation += 360 * 6 + adjustment;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const duration = reducedMotion ? 300 : SPIN_DURATIONS[state.spinSpeed];
+    if (!reducedMotion) startSpinSound(duration);
     rotor.style.transition = `transform ${duration}ms cubic-bezier(.12,.72,.08,1)`;
     rotor.style.transform = `rotate(${rotation}deg)`;
     window.setTimeout(() => finishSpin(winnerIndex), duration + 100);
@@ -874,7 +1092,9 @@
     if (state.removeWinner) {
       state.options.splice(winnerIndex, 1);
       state.colors.splice(winnerIndex, 1);
+      state.weights.splice(winnerIndex, 1);
     }
+    playResult();
     wheelCard.classList.remove("is-spinning");
     spinning = false;
     render();
@@ -885,8 +1105,9 @@
     if (state.options.length >= MAX_OPTIONS) return;
     state.options.push(`選択肢 ${state.options.length + 1}`);
     state.colors.push(COLORS[state.colors.length % COLORS.length]);
+    state.weights.push(1);
     render();
-    const inputs = list.querySelectorAll("input");
+    const inputs = list.querySelectorAll(".option-input");
     inputs[inputs.length - 1]?.focus();
     inputs[inputs.length - 1]?.select();
   });
@@ -900,14 +1121,17 @@
     const availableSlots = MAX_OPTIONS - state.options.length;
     const additions = entries.slice(0, availableSlots).map(value => value.slice(0, MAX_OPTION_LENGTH));
     state.options.push(...additions);
-    additions.forEach(() => state.colors.push(COLORS[state.colors.length % COLORS.length]));
+    additions.forEach(() => {
+      state.colors.push(COLORS[state.colors.length % COLORS.length]);
+      state.weights.push(1);
+    });
     bulkOptions.value = "";
     render();
     const skipped = entries.length - additions.length;
     const shortened = entries.slice(0, additions.length).filter(value => value.length > MAX_OPTION_LENGTH).length;
     const notes = [];
     if (skipped) notes.push(`${skipped}件は上限のため追加されませんでした`);
-    if (shortened) notes.push(`${shortened}件は32文字までに短縮しました`);
+    if (shortened) notes.push(`${shortened}件は${MAX_OPTION_LENGTH}文字までに短縮しました`);
     optionsMessage.textContent = `${additions.length}件追加しました${notes.length ? `（${notes.join("、")}）` : ""}。`;
   });
 
@@ -916,6 +1140,7 @@
       const swapIndex = Math.floor(Math.random() * (index + 1));
       [state.options[index], state.options[swapIndex]] = [state.options[swapIndex], state.options[index]];
       [state.colors[index], state.colors[swapIndex]] = [state.colors[swapIndex], state.colors[index]];
+      [state.weights[index], state.weights[swapIndex]] = [state.weights[swapIndex], state.weights[index]];
     }
     optionsMessage.textContent = "候補をシャッフルしました。";
     render();
@@ -925,6 +1150,7 @@
     const originalCount = state.options.length;
     const uniqueOptions = [];
     const uniqueColors = [];
+    const uniqueWeights = [];
     const seen = new Set();
     state.options.forEach((value, index) => {
       const normalized = value.trim();
@@ -932,20 +1158,23 @@
         seen.add(normalized);
         uniqueOptions.push(normalized);
         uniqueColors.push(colorFor(index));
+        uniqueWeights.push(weightAt(index));
       }
     });
     state.options = uniqueOptions;
     state.colors = uniqueColors;
+    state.weights = uniqueWeights;
     optionsMessage.textContent = `${originalCount - uniqueOptions.length}件の重複・空欄を削除しました。`;
     render();
   });
 
   sortButton.addEventListener("click", () => {
     const japaneseOrder = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
-    const pairs = state.options.map((value, index) => ({ value, color: colorFor(index) }));
+    const pairs = state.options.map((value, index) => ({ value, color: colorFor(index), weight: weightAt(index) }));
     pairs.sort((left, right) => japaneseOrder.compare(left.value, right.value));
     state.options = pairs.map(pair => pair.value);
     state.colors = pairs.map(pair => pair.color);
+    state.weights = pairs.map(pair => pair.weight);
     optionsMessage.textContent = "候補を並び替えました。";
     render();
   });
@@ -953,6 +1182,7 @@
   clearOptionsButton.addEventListener("click", () => {
     state.options = [];
     state.colors = [];
+    state.weights = [];
     resultValue.textContent = "まだ決まっていません";
     optionsMessage.textContent = "候補をすべて削除しました。";
     render();
@@ -961,6 +1191,7 @@
   resetOptionsButton.addEventListener("click", () => {
     state.options = [...DEFAULT_OPTIONS];
     state.colors = defaultColors(DEFAULT_OPTIONS.length);
+    state.weights = DEFAULT_OPTIONS.map(() => 1);
     if (state.clearHistoryOnReset) state.history = [];
     resultValue.textContent = "まだ決まっていません";
     bulkOptions.value = "";
@@ -977,12 +1208,19 @@
     state.needleWobble = true;
     state.removeWinner = false;
     state.saveEnabled = false;
+    state.soundEnabled = true;
+    state.volume = 100;
     bulkOptions.value = "";
     optionsMessage.textContent = "設定を初期値に戻しました。";
     render();
   });
 
   spinButton.addEventListener("click", spin);
+  document.addEventListener("click", event => {
+    const control = event.target.closest("button, .toggle-row");
+    if (!control || control.disabled || control.id === "spin-button") return;
+    playClick();
+  }, true);
   editToggle.addEventListener("click", () => {
     const isOpen = optionsCard.classList.toggle("is-open");
     workspace.classList.toggle("is-edit-open", isOpen);
@@ -1008,6 +1246,23 @@
     savedData.hidden = !state.saveEnabled;
     if (state.saveEnabled && !saves.length) saveMessage.textContent = "回すと自動で保存されます。";
     saveState();
+  });
+
+  soundEnabled.addEventListener("change", () => {
+    state.soundEnabled = soundEnabled.checked;
+    updateSoundVolumeUI();
+    saveState();
+    if (state.soundEnabled) playClick();
+  });
+
+  soundVolume.addEventListener("input", () => {
+    state.volume = normalizeVolume(soundVolume.value);
+    updateSoundVolumeUI();
+    saveState();
+  });
+
+  soundVolume.addEventListener("change", () => {
+    if (state.soundEnabled) playClick();
   });
 
   speedButtons.forEach(button => {

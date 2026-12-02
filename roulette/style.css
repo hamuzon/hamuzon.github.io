@@ -271,6 +271,16 @@ h2 { margin: 0; font-size: 17px; letter-spacing: -.035em; }
 .toggle-input:checked + .toggle-switch { background: var(--purple); }
 .toggle-input:checked + .toggle-switch::after { transform: translateX(14px); }
 .toggle-input:focus-visible + .toggle-switch { outline: 3px solid rgba(118, 88, 223, .24); outline-offset: 2px; }
+.range-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.range-row .toggle-copy { flex: 1; cursor: pointer; }
+.range-row.is-muted .toggle-icon { color: #92939a; background: #f1f2f5; }
+.volume-range { flex: 0 0 96px; width: 96px; min-width: 0; height: 18px; margin: 0; padding: 0; accent-color: var(--purple); cursor: pointer; }
+.volume-value { flex: 0 0 34px; color: #92939a; font-size: 9px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.range-row.is-disabled { opacity: .5; }
+.volume-range:disabled { cursor: not-allowed; }
+@media (max-width: 420px) {
+  .volume-range { flex-basis: 76px; width: 76px; }
+}
 .saved-note { display: flex; align-items: center; gap: 5px; margin: 15px 0 0; color: #aaa7b5; font-size: 9px; }
 .saved-note .material-symbols-rounded { font-size: 15px; color: #8e83bf; }
 .export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 15px; }
@@ -584,4 +594,46 @@ body {
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
+}
+
+.option-ratio {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 5px;
+  border: 1px solid #dedfe4;
+  border-radius: 8px;
+  background: #fff;
+}
+.option-ratio-label {
+  color: #92939a;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.option-weight {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: #45464a;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+.option-weight::-webkit-outer-spin-button,
+.option-weight::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+.option-ratio:focus-within { border-color: #168fe2; box-shadow: 0 0 0 3px rgba(22, 143, 226, .12); }
+.option-weight:disabled { opacity: .55; }
+.save-preview-weight { color: #92939a; font-size: 9px; font-weight: 700; }
+
+@media (max-width: 420px) {
+  .option-ratio { padding: 0 4px; }
+  .option-ratio-label { font-size: 7px; }
+  .option-weight { width: 26px; font-size: 11px; }
 }
