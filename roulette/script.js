@@ -4,8 +4,8 @@
   const STORAGE_KEY = "mono-roulette-v1";
   const SAVES_KEY = "mono-roulette-saves-v1";
   const MAX_SAVES = 20;
-  const MAX_OPTIONS = 20;
-  const MAX_OPTION_LENGTH = 32;
+  const MAX_OPTIONS = 300;
+  const MAX_OPTION_LENGTH = 2000;
   const MIN_OPTIONS_TO_SPIN = 1;
   const MIN_OPTIONS_FOR_TOOLS = 2;
   const SPIN_DURATIONS = { slow: 8000, normal: 5200, fast: 2600 };
@@ -22,7 +22,7 @@
     { mimeType: "video/webm;codecs=vp8", extension: "webm", label: "WebM" },
     { mimeType: "video/webm", extension: "webm", label: "WebM" }
   ];
-  const DEFAULT_OPTIONS = ["ランチ", "カフェ", "おうち", "おでかけ", "おまかせ", "休憩"];
+  const DEFAULT_OPTIONS = ["ランチ", "カフェ", "おうち", "おでかけ", "散歩", "休憩"];
   const COLORS = ["#ff6578", "#f7a900", "#ffdc4d", "#7fe5ae", "#72d6ec", "#6e91e5", "#a77be6", "#ee79b0", "#ff9d4d", "#78c7a6", "#78a3e8", "#e99b9b"];
   const svgNS = "http://www.w3.org/2000/svg";
   const wheel = document.getElementById("wheel");
@@ -72,12 +72,34 @@
   let spinning = false;
   let exporting = "";
 
+  function defaultColors(count) {
+    return Array.from({ length: count }, (_, index) => COLORS[index % COLORS.length]);
+  }
+
+  function normalizeColor(value, index) {
+    return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : COLORS[index % COLORS.length];
+  }
+
+  function colorFor(index) {
+    return state.colors[index] || COLORS[index % COLORS.length];
+  }
+
+  function readableTextColor(color) {
+    const hex = normalizeColor(color, 0).slice(1);
+    const channels = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+    const min = Math.min(...channels);
+    const max = Math.max(...channels);
+    return min >= 0.8 && max - min <= 0.18 ? "#2b2933" : "#fff";
+  }
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (saved && Array.isArray(saved.options)) {
+        const options = saved.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, MAX_OPTION_LENGTH));
         return {
-          options: saved.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, 32)),
+          options,
+          colors: options.map((_, index) => normalizeColor(Array.isArray(saved.colors) ? saved.colors[index] : "", index)),
           history: Array.isArray(saved.history)
             ? saved.history.filter(item => item && typeof item.value === "string").slice(0, 8)
             : [],
@@ -92,7 +114,7 @@
     } catch (error) {
       console.warn("ルーレットの保存データを読み込めませんでした。", error);
     }
-    return { options: [...DEFAULT_OPTIONS], history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false };
+    return { options: [...DEFAULT_OPTIONS], colors: defaultColors(DEFAULT_OPTIONS.length), history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false };
   }
 
   function saveState() {
@@ -111,24 +133,28 @@
         return saved
           .filter(item => item && Array.isArray(item.options))
           .slice(0, MAX_SAVES)
-          .map(item => ({
-            id: typeof item.id === "string" ? item.id : `${Date.now()}-${Math.random()}`,
-            type: item.type === "auto" ? "auto" : "manual",
-            time: Number(item.time) || Date.now(),
-            result: typeof item.result === "string" ? item.result : "",
-            options: item.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, MAX_OPTION_LENGTH)),
-            history: Array.isArray(item.history)
-              ? item.history.filter(entry => entry && typeof entry.value === "string").slice(0, 8)
-              : [],
-            settings: {
-              historyEnabled: Boolean(item.settings && item.settings.historyEnabled === true),
-              clearHistoryOnReset: !(item.settings && item.settings.clearHistoryOnReset === false),
-              spinSpeed: item.settings && ["slow", "normal", "fast", "instant"].includes(item.settings.spinSpeed) ? item.settings.spinSpeed : "normal",
-              needleWobble: Boolean(item.settings && item.settings.needleWobble === true),
-              removeWinner: Boolean(item.settings && item.settings.removeWinner === true),
-              saveEnabled: Boolean(item.settings && item.settings.saveEnabled === true)
-            }
-          }));
+          .map(item => {
+            const options = item.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, MAX_OPTION_LENGTH));
+            return {
+              id: typeof item.id === "string" ? item.id : `${Date.now()}-${Math.random()}`,
+              type: item.type === "auto" ? "auto" : "manual",
+              time: Number(item.time) || Date.now(),
+              result: typeof item.result === "string" ? item.result : "",
+              options,
+              colors: options.map((_, index) => normalizeColor(Array.isArray(item.colors) ? item.colors[index] : "", index)),
+              history: Array.isArray(item.history)
+                ? item.history.filter(entry => entry && typeof entry.value === "string").slice(0, 8)
+                : [],
+              settings: {
+                historyEnabled: Boolean(item.settings && item.settings.historyEnabled === true),
+                clearHistoryOnReset: !(item.settings && item.settings.clearHistoryOnReset === false),
+                spinSpeed: item.settings && ["slow", "normal", "fast", "instant"].includes(item.settings.spinSpeed) ? item.settings.spinSpeed : "normal",
+                needleWobble: Boolean(item.settings && item.settings.needleWobble === true),
+                removeWinner: Boolean(item.settings && item.settings.removeWinner === true),
+                saveEnabled: Boolean(item.settings && item.settings.saveEnabled === true)
+              }
+            };
+          });
       }
     } catch (error) {
       console.warn("保存データを読み込めませんでした。", error);
@@ -152,6 +178,7 @@
       time: Date.now(),
       result: resultValue.textContent === "まだ決まっていません" ? "" : resultValue.textContent,
       options: [...state.options],
+      colors: [...state.colors],
       history: state.history.map(entry => ({ value: entry.value, time: entry.time })),
       settings: {
         historyEnabled: state.historyEnabled,
@@ -184,6 +211,7 @@
     const snapshot = saves.find(item => item.id === saveId);
     if (!snapshot) return;
     state.options = [...snapshot.options];
+    state.colors = snapshot.options.map((_, index) => normalizeColor(Array.isArray(snapshot.colors) ? snapshot.colors[index] : "", index));
     state.history = snapshot.history.map(entry => ({ value: entry.value, time: entry.time }));
     state.historyEnabled = snapshot.settings.historyEnabled;
     state.clearHistoryOnReset = snapshot.settings.clearHistoryOnReset;
@@ -219,7 +247,7 @@
         chip.title = value;
         const dot = document.createElement("span");
         dot.className = "save-preview-dot";
-        dot.style.backgroundColor = COLORS[index % COLORS.length];
+        dot.style.backgroundColor = normalizeColor(Array.isArray(snapshot.colors) ? snapshot.colors[index] : "", index);
         const text = document.createElement("span");
         text.textContent = value || "（空欄）";
         chip.append(dot, text);
@@ -509,18 +537,20 @@
 
     if (count === 1) {
       const [label] = state.options;
-      rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: COLORS[0], stroke: "#fff", "stroke-width": 3 }));
+      const loneColor = colorFor(0);
+      const loneTextColor = readableTextColor(loneColor);
+      rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: loneColor, stroke: "#fff", "stroke-width": 3 }));
       const loneLabel = createSvgElement("text", {
         x: 250,
         y: 250 - 154,
-        fill: "#fff",
+        fill: loneTextColor,
         "font-family": "'DM Sans', 'Noto Sans JP', sans-serif",
         "font-size": 22,
         "font-weight": 700,
         "text-anchor": "middle",
         "dominant-baseline": "middle",
         "paint-order": "stroke",
-        stroke: "rgba(38, 29, 68, .14)",
+        stroke: loneTextColor === "#fff" ? "rgba(38, 29, 68, .14)" : "rgba(255, 255, 255, .45)",
         "stroke-width": 2,
         "stroke-linejoin": "round"
       });
@@ -534,7 +564,6 @@
         stroke: "#fff",
         "stroke-width": 3
       }));
-      rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: "none", stroke: "#fff", "stroke-width": 8 }));
       return;
     }
 
@@ -548,9 +577,11 @@
       const y1 = 250 + 238 * Math.sin(startRadians);
       const x2 = 250 + 238 * Math.cos(endRadians);
       const y2 = 250 + 238 * Math.sin(endRadians);
+      const sliceColor = colorFor(index);
+      const textColor = readableTextColor(sliceColor);
       const path = createSvgElement("path", {
         d: `M 250 250 L ${x1} ${y1} A 238 238 0 ${step > 180 ? 1 : 0} 1 ${x2} ${y2} Z`,
-        fill: COLORS[index % COLORS.length],
+        fill: sliceColor,
         stroke: "#fff",
         "stroke-width": 3
       });
@@ -561,7 +592,7 @@
       const labelText = createSvgElement("text", {
         x: 250 + 154 * Math.cos(radians),
         y: 250 + 154 * Math.sin(radians),
-        fill: "#fff",
+        fill: textColor,
         "font-family": "'DM Sans', 'Noto Sans JP', sans-serif",
         "font-size": count > 12 ? 13 : count > 8 ? 15 : 17,
         "font-weight": 700,
@@ -569,32 +600,141 @@
         "dominant-baseline": "middle",
         transform: `rotate(${middle + 90} ${250 + 154 * Math.cos(radians)} ${250 + 154 * Math.sin(radians)})`,
         "paint-order": "stroke",
-        stroke: "rgba(38, 29, 68, .14)",
+        stroke: textColor === "#fff" ? "rgba(38, 29, 68, .14)" : "rgba(255, 255, 255, .45)",
         "stroke-width": 2,
         "stroke-linejoin": "round"
       });
       labelText.textContent = label.length > 12 ? `${label.slice(0, 11)}…` : label;
       rotor.append(labelText);
     });
+  }
 
-    rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: "none", stroke: "#fff", "stroke-width": 8 }));
+  let colorPicker = null;
+
+  function closeColorPicker() {
+    if (!colorPicker) return;
+    colorPicker.remove();
+    colorPicker = null;
+    document.removeEventListener("pointerdown", handleColorPickerOutside, true);
+    document.removeEventListener("keydown", handleColorPickerKeydown, true);
+    window.removeEventListener("resize", closeColorPicker);
+  }
+
+  function handleColorPickerOutside(event) {
+    if (colorPicker && !colorPicker.contains(event.target)) closeColorPicker();
+  }
+
+  function handleColorPickerKeydown(event) {
+    if (event.key === "Escape") closeColorPicker();
+  }
+
+  function applyOptionColor(index, value, anchor) {
+    const next = normalizeColor(value, index);
+    state.colors[index] = next;
+    if (anchor) anchor.style.backgroundColor = next;
+    renderWheel();
+    saveState();
+  }
+
+  function positionColorPicker(popover, anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const margin = 10;
+    const width = popover.offsetWidth;
+    const height = popover.offsetHeight;
+    let left = rect.right + 8;
+    if (left + width > window.innerWidth - margin) left = rect.left - width - 8;
+    left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+    let top = rect.top + rect.height / 2 - height / 2;
+    top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+  }
+
+  function openColorPicker(index, anchor) {
+    closeColorPicker();
+    const current = colorFor(index);
+    const popover = document.createElement("div");
+    popover.className = "color-popover";
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", "色を選択");
+
+    const head = document.createElement("div");
+    head.className = "color-popover-head";
+    const title = document.createElement("p");
+    title.className = "color-popover-title";
+    title.textContent = "色を選択";
+    const close = document.createElement("button");
+    close.className = "color-popover-close";
+    close.type = "button";
+    close.setAttribute("aria-label", "閉じる");
+    close.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">close</span>';
+    close.addEventListener("click", closeColorPicker);
+    head.append(title, close);
+
+    const swatches = document.createElement("div");
+    swatches.className = "color-swatches";
+    swatches.setAttribute("role", "group");
+    swatches.setAttribute("aria-label", "おすすめの色");
+    COLORS.forEach(color => {
+      const swatch = document.createElement("button");
+      swatch.className = "color-swatch";
+      if (color === current) swatch.classList.add("is-selected");
+      swatch.type = "button";
+      swatch.style.backgroundColor = color;
+      swatch.setAttribute("aria-label", `色 ${color}`);
+      swatch.setAttribute("aria-pressed", String(color === current));
+      swatch.addEventListener("click", () => {
+        applyOptionColor(index, color, anchor);
+        closeColorPicker();
+      });
+      swatches.append(swatch);
+    });
+
+    const custom = document.createElement("label");
+    custom.className = "color-custom";
+    const customLabel = document.createElement("span");
+    customLabel.textContent = "自由な色";
+    const input = document.createElement("input");
+    input.type = "color";
+    input.value = current;
+    input.setAttribute("aria-label", "自由な色を選ぶ");
+    input.addEventListener("input", () => applyOptionColor(index, input.value, anchor));
+    input.addEventListener("change", closeColorPicker);
+    custom.append(customLabel, input);
+
+    popover.append(head, swatches, custom);
+    document.body.append(popover);
+    colorPicker = popover;
+    positionColorPicker(popover, anchor);
+
+    document.addEventListener("pointerdown", handleColorPickerOutside, true);
+    document.addEventListener("keydown", handleColorPickerKeydown, true);
+    window.addEventListener("resize", closeColorPicker);
+    swatches.querySelector("button")?.focus({ preventScroll: true });
   }
 
   function renderOptions() {
     const controlsDisabled = spinning || exporting !== "";
+    if (state.colors.length !== state.options.length) {
+      state.colors = state.options.map((_, index) => colorFor(index));
+    }
     list.replaceChildren();
     state.options.forEach((value, index) => {
       const item = document.createElement("li");
       item.className = "option-row";
-      const dot = document.createElement("span");
-      dot.className = "option-dot";
-      dot.style.backgroundColor = COLORS[index % COLORS.length];
-      dot.setAttribute("aria-hidden", "true");
+      const dot = document.createElement("button");
+      dot.className = "option-color";
+      dot.type = "button";
+      dot.style.backgroundColor = colorFor(index);
+      dot.disabled = controlsDisabled;
+      dot.title = "色を変更";
+      dot.setAttribute("aria-label", `${value || `選択肢 ${index + 1}`}の色を変更`);
+      dot.addEventListener("click", () => openColorPicker(index, dot));
 
       const input = document.createElement("input");
       input.className = "option-input";
       input.type = "text";
-      input.maxLength = 32;
+      input.maxLength = MAX_OPTION_LENGTH;
       input.value = value;
       input.disabled = controlsDisabled;
       input.setAttribute("aria-label", `選択肢 ${index + 1}`);
@@ -620,6 +760,7 @@
       remove.disabled = controlsDisabled;
       remove.addEventListener("click", () => {
         state.options.splice(index, 1);
+        state.colors.splice(index, 1);
         render();
       });
       item.append(dot, input, remove);
@@ -730,7 +871,10 @@
       state.history.unshift({ value: winner, time: Date.now() });
       state.history = state.history.slice(0, 8);
     }
-    if (state.removeWinner) state.options.splice(winnerIndex, 1);
+    if (state.removeWinner) {
+      state.options.splice(winnerIndex, 1);
+      state.colors.splice(winnerIndex, 1);
+    }
     wheelCard.classList.remove("is-spinning");
     spinning = false;
     render();
@@ -740,6 +884,7 @@
   addButton.addEventListener("click", () => {
     if (state.options.length >= MAX_OPTIONS) return;
     state.options.push(`選択肢 ${state.options.length + 1}`);
+    state.colors.push(COLORS[state.colors.length % COLORS.length]);
     render();
     const inputs = list.querySelectorAll("input");
     inputs[inputs.length - 1]?.focus();
@@ -755,6 +900,7 @@
     const availableSlots = MAX_OPTIONS - state.options.length;
     const additions = entries.slice(0, availableSlots).map(value => value.slice(0, MAX_OPTION_LENGTH));
     state.options.push(...additions);
+    additions.forEach(() => state.colors.push(COLORS[state.colors.length % COLORS.length]));
     bulkOptions.value = "";
     render();
     const skipped = entries.length - additions.length;
@@ -769,6 +915,7 @@
     for (let index = state.options.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(Math.random() * (index + 1));
       [state.options[index], state.options[swapIndex]] = [state.options[swapIndex], state.options[index]];
+      [state.colors[index], state.colors[swapIndex]] = [state.colors[swapIndex], state.colors[index]];
     }
     optionsMessage.textContent = "候補をシャッフルしました。";
     render();
@@ -777,28 +924,35 @@
   removeDuplicatesButton.addEventListener("click", () => {
     const originalCount = state.options.length;
     const uniqueOptions = [];
+    const uniqueColors = [];
     const seen = new Set();
-    state.options.forEach(value => {
+    state.options.forEach((value, index) => {
       const normalized = value.trim();
       if (normalized && !seen.has(normalized)) {
         seen.add(normalized);
         uniqueOptions.push(normalized);
+        uniqueColors.push(colorFor(index));
       }
     });
     state.options = uniqueOptions;
+    state.colors = uniqueColors;
     optionsMessage.textContent = `${originalCount - uniqueOptions.length}件の重複・空欄を削除しました。`;
     render();
   });
 
   sortButton.addEventListener("click", () => {
     const japaneseOrder = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
-    state.options.sort((left, right) => japaneseOrder.compare(left, right));
+    const pairs = state.options.map((value, index) => ({ value, color: colorFor(index) }));
+    pairs.sort((left, right) => japaneseOrder.compare(left.value, right.value));
+    state.options = pairs.map(pair => pair.value);
+    state.colors = pairs.map(pair => pair.color);
     optionsMessage.textContent = "候補を並び替えました。";
     render();
   });
 
   clearOptionsButton.addEventListener("click", () => {
     state.options = [];
+    state.colors = [];
     resultValue.textContent = "まだ決まっていません";
     optionsMessage.textContent = "候補をすべて削除しました。";
     render();
@@ -806,6 +960,7 @@
 
   resetOptionsButton.addEventListener("click", () => {
     state.options = [...DEFAULT_OPTIONS];
+    state.colors = defaultColors(DEFAULT_OPTIONS.length);
     if (state.clearHistoryOnReset) state.history = [];
     resultValue.textContent = "まだ決まっていません";
     bulkOptions.value = "";
