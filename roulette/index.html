@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <title>ルーレット / Roulette</title>
+  <title>ルーレット / Roulette @hamuzon</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -70,11 +70,17 @@
           <button class="utility-button" id="remove-duplicates" type="button">重複を削除</button>
           <button class="utility-button" id="sort-options" type="button">並び替え</button>
           <button class="utility-button clear-options" id="clear-options" type="button">全消去</button>
-          <button class="utility-button reset-settings" id="reset-settings" type="button">初期値に戻す</button>
+          <button class="utility-button reset-options" id="reset-options" type="button">初期値に戻す</button>
         </div>
 
         <div class="settings">
-          <h3 class="settings-title">設定</h3>
+          <div class="settings-heading">
+            <h3 class="settings-title">設定</h3>
+            <button class="text-button" id="reset-settings" type="button">
+              <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span>
+              設定をリセット
+            </button>
+          </div>
           <div class="speed-setting">
             <span class="toggle-title" id="spin-speed-label">回転スピード</span>
             <div class="speed-options" role="group" aria-labelledby="spin-speed-label">
@@ -116,12 +122,27 @@
             <input id="needle-wobble" class="toggle-input" type="checkbox">
             <span class="toggle-switch" aria-hidden="true"></span>
           </label>
+          <label class="toggle-row" for="saves-enabled">
+            <span class="toggle-icon"><span class="material-symbols-rounded" aria-hidden="true">bookmark_add</span></span>
+            <span class="toggle-copy">
+              <span class="toggle-title">ルーレットデータを保存する</span>
+            </span>
+            <input id="saves-enabled" class="toggle-input" type="checkbox">
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
           <div class="export-actions">
             <button class="utility-button" id="save-image" type="button">画像にする</button>
             <button class="utility-button" id="save-video" type="button">動画にする</button>
           </div>
           <progress class="export-progress" id="export-progress" max="100" value="0" aria-label="生成の進行状況" hidden></progress>
           <p class="export-message" id="export-message" aria-live="polite"></p>
+          <div class="saved-data">
+            <h3 class="settings-title">保存ルーレットデータ</h3>
+            <button class="utility-button manual-save" id="manual-save" type="button">手動保存</button>
+            <p class="save-message" id="save-message" aria-live="polite"></p>
+            <ul class="save-list" id="save-list" aria-label="保存ルーレットデータ"></ul>
+            <p class="empty-saves" id="empty-saves">まだ保存ルーレットデータはありません。「手動保存」で追加できます。</p>
+          </div>
         </div>
       </section>
     </div>

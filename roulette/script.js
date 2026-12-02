@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "mono-roulette-v1";
+  const SAVES_KEY = "mono-roulette-saves-v1";
+  const MAX_SAVES = 20;
   const MAX_OPTIONS = 20;
   const MAX_OPTION_LENGTH = 32;
   const MIN_OPTIONS_TO_SPIN = 1;
@@ -36,6 +38,8 @@
   const clearHistoryOnReset = document.getElementById("clear-history-on-reset");
   const removeWinner = document.getElementById("remove-winner");
   const needleWobble = document.getElementById("needle-wobble");
+  const savesEnabled = document.getElementById("saves-enabled");
+  const savedData = document.querySelector(".saved-data");
   const wheelCard = document.querySelector(".wheel-card");
   const speedButtons = document.querySelectorAll(".speed-button");
   const spinHint = document.getElementById("spin-hint");
@@ -47,16 +51,23 @@
   const removeDuplicatesButton = document.getElementById("remove-duplicates");
   const sortButton = document.getElementById("sort-options");
   const clearOptionsButton = document.getElementById("clear-options");
+  const resetOptionsButton = document.getElementById("reset-options");
   const resetSettingsButton = document.getElementById("reset-settings");
   const imageButton = document.getElementById("save-image");
   const videoButton = document.getElementById("save-video");
   const exportProgress = document.getElementById("export-progress");
   const exportMessage = document.getElementById("export-message");
+  const saveList = document.getElementById("save-list");
+  const manualSaveButton = document.getElementById("manual-save");
+  const saveMessage = document.getElementById("save-message");
+  const emptySaves = document.getElementById("empty-saves");
   const optionsCard = document.getElementById("options-card");
   const editToggle = document.getElementById("edit-toggle");
   const workspace = document.querySelector(".workspace");
 
   let state = loadState();
+  let saves = loadSaves();
+  const openSaveIds = new Set();
   let rotation = 0;
   let spinning = false;
   let exporting = "";
@@ -74,13 +85,14 @@
           clearHistoryOnReset: saved.clearHistoryOnReset !== false,
           spinSpeed: ["slow", "normal", "fast", "instant"].includes(saved.spinSpeed) ? saved.spinSpeed : "normal",
           needleWobble: saved.needleWobble === true,
-          removeWinner: saved.removeWinner === true
+          removeWinner: saved.removeWinner === true,
+          saveEnabled: saved.saveEnabled === true
         };
       }
     } catch (error) {
       console.warn("ルーレットの保存データを読み込めませんでした。", error);
     }
-    return { options: [...DEFAULT_OPTIONS], history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false };
+    return { options: [...DEFAULT_OPTIONS], history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false };
   }
 
   function saveState() {
@@ -90,6 +102,207 @@
       console.warn("ルーレットの内容を保存できませんでした。", error);
       spinHint.textContent = "保存できませんでした。ブラウザーの空き容量をご確認ください。";
     }
+  }
+
+  function loadSaves() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVES_KEY));
+      if (Array.isArray(saved)) {
+        return saved
+          .filter(item => item && Array.isArray(item.options))
+          .slice(0, MAX_SAVES)
+          .map(item => ({
+            id: typeof item.id === "string" ? item.id : `${Date.now()}-${Math.random()}`,
+            type: item.type === "auto" ? "auto" : "manual",
+            time: Number(item.time) || Date.now(),
+            result: typeof item.result === "string" ? item.result : "",
+            options: item.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, MAX_OPTION_LENGTH)),
+            history: Array.isArray(item.history)
+              ? item.history.filter(entry => entry && typeof entry.value === "string").slice(0, 8)
+              : [],
+            settings: {
+              historyEnabled: Boolean(item.settings && item.settings.historyEnabled === true),
+              clearHistoryOnReset: !(item.settings && item.settings.clearHistoryOnReset === false),
+              spinSpeed: item.settings && ["slow", "normal", "fast", "instant"].includes(item.settings.spinSpeed) ? item.settings.spinSpeed : "normal",
+              needleWobble: Boolean(item.settings && item.settings.needleWobble === true),
+              removeWinner: Boolean(item.settings && item.settings.removeWinner === true),
+              saveEnabled: Boolean(item.settings && item.settings.saveEnabled === true)
+            }
+          }));
+      }
+    } catch (error) {
+      console.warn("保存データを読み込めませんでした。", error);
+    }
+    return [];
+  }
+
+  function saveSaves() {
+    try {
+      localStorage.setItem(SAVES_KEY, JSON.stringify(saves));
+    } catch (error) {
+      console.warn("保存データを保存できませんでした。", error);
+      saveMessage.textContent = "保存できませんでした。ブラウザーの空き容量をご確認ください。";
+    }
+  }
+
+  function createSnapshot(type) {
+    return {
+      id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type,
+      time: Date.now(),
+      result: resultValue.textContent === "まだ決まっていません" ? "" : resultValue.textContent,
+      options: [...state.options],
+      history: state.history.map(entry => ({ value: entry.value, time: entry.time })),
+      settings: {
+        historyEnabled: state.historyEnabled,
+        clearHistoryOnReset: state.clearHistoryOnReset,
+        spinSpeed: state.spinSpeed,
+        needleWobble: state.needleWobble,
+        removeWinner: state.removeWinner,
+        saveEnabled: state.saveEnabled
+      }
+    };
+  }
+
+  function sameOptions(left, right) {
+    return left.length === right.length && left.every((value, index) => value === right[index]);
+  }
+
+  function recordAutoSave() {
+    const snapshot = createSnapshot("auto");
+    const existing = saves.find(item => item.type === "auto" && sameOptions(item.options, snapshot.options));
+    if (existing) {
+      saves = [{ ...snapshot, id: existing.id }, ...saves.filter(item => item !== existing)];
+    } else {
+      saves = [snapshot, ...saves].slice(0, MAX_SAVES);
+    }
+    saveSaves();
+    renderSaves();
+  }
+
+  function restoreSave(saveId) {
+    const snapshot = saves.find(item => item.id === saveId);
+    if (!snapshot) return;
+    state.options = [...snapshot.options];
+    state.history = snapshot.history.map(entry => ({ value: entry.value, time: entry.time }));
+    state.historyEnabled = snapshot.settings.historyEnabled;
+    state.clearHistoryOnReset = snapshot.settings.clearHistoryOnReset;
+    state.spinSpeed = snapshot.settings.spinSpeed;
+    state.needleWobble = snapshot.settings.needleWobble;
+    state.removeWinner = snapshot.settings.removeWinner;
+    state.saveEnabled = snapshot.settings.saveEnabled;
+    resultValue.textContent = snapshot.result || "まだ決まっていません";
+    bulkOptions.value = "";
+    render();
+    saveMessage.textContent = `${snapshot.type === "auto" ? "自動保存" : "手動保存"}のデータを復活しました。`;
+  }
+
+  function formatSaveTime(time) {
+    const date = new Date(time);
+    const pad = value => String(value).padStart(2, "0");
+    return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function buildSavePreview(snapshot) {
+    const fragment = document.createDocumentFragment();
+    const result = document.createElement("p");
+    result.className = "save-preview-line";
+    result.textContent = `結果：${snapshot.result || "なし"}`;
+    fragment.append(result);
+
+    const options = document.createElement("div");
+    options.className = "save-preview-options";
+    if (snapshot.options.length) {
+      snapshot.options.forEach((value, index) => {
+        const chip = document.createElement("span");
+        chip.className = "save-preview-chip";
+        chip.title = value;
+        const dot = document.createElement("span");
+        dot.className = "save-preview-dot";
+        dot.style.backgroundColor = COLORS[index % COLORS.length];
+        const text = document.createElement("span");
+        text.textContent = value || "（空欄）";
+        chip.append(dot, text);
+        options.append(chip);
+      });
+    } else {
+      const empty = document.createElement("span");
+      empty.className = "save-preview-line";
+      empty.textContent = "候補なし";
+      options.append(empty);
+    }
+    fragment.append(options);
+
+    const speedLabels = { slow: "低速", normal: "通常", fast: "高速", instant: "即結果" };
+    const detail = document.createElement("p");
+    detail.className = "save-preview-line";
+    detail.textContent = `履歴 ${snapshot.history.length}件・回転スピード ${speedLabels[snapshot.settings.spinSpeed] || "通常"}・当選除外 ${snapshot.settings.removeWinner ? "オン" : "オフ"}`;
+    fragment.append(detail);
+
+    return fragment;
+  }
+
+  function renderSaves() {
+    saveList.replaceChildren();
+    saves.forEach(snapshot => {
+      const isOpen = openSaveIds.has(snapshot.id);
+      const item = document.createElement("li");
+      item.className = "save-item";
+
+      const row = document.createElement("div");
+      row.className = "save-row";
+
+      const badge = document.createElement("span");
+      badge.className = `save-badge ${snapshot.type}`;
+      badge.textContent = snapshot.type === "auto" ? "自動保存" : "手動保存";
+
+      const meta = document.createElement("span");
+      meta.className = "save-meta";
+      meta.textContent = `${formatSaveTime(snapshot.time)}・${snapshot.options.length}件`;
+
+      const toggle = document.createElement("button");
+      toggle.className = "utility-button save-toggle";
+      toggle.type = "button";
+      toggle.textContent = isOpen ? "閉じる" : "開く";
+      toggle.setAttribute("aria-expanded", String(isOpen));
+      toggle.setAttribute("aria-label", `${formatSaveTime(snapshot.time)}の保存ルーレットデータを${isOpen ? "閉じる" : "開く"}`);
+      toggle.addEventListener("click", () => {
+        if (openSaveIds.has(snapshot.id)) openSaveIds.delete(snapshot.id);
+        else openSaveIds.add(snapshot.id);
+        renderSaves();
+      });
+
+      const restore = document.createElement("button");
+      restore.className = "utility-button save-restore";
+      restore.type = "button";
+      restore.textContent = "復活";
+      restore.addEventListener("click", () => restoreSave(snapshot.id));
+
+      const remove = document.createElement("button");
+      remove.className = "save-delete";
+      remove.type = "button";
+      remove.setAttribute("aria-label", "この保存ルーレットデータを削除");
+      remove.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">close</span>';
+      remove.addEventListener("click", () => {
+        saves = saves.filter(entry => entry.id !== snapshot.id);
+        openSaveIds.delete(snapshot.id);
+        saveSaves();
+        renderSaves();
+        saveMessage.textContent = "保存ルーレットデータを削除しました。";
+      });
+
+      row.append(badge, meta, toggle, restore, remove);
+
+      const preview = document.createElement("div");
+      preview.className = "save-preview";
+      preview.hidden = !isOpen;
+      if (isOpen) preview.append(buildSavePreview(snapshot));
+
+      item.append(row, preview);
+      saveList.append(item);
+    });
+    emptySaves.hidden = saves.length > 0;
+    manualSaveButton.disabled = spinning || exporting !== "";
   }
 
   function createFilenameBase() {
@@ -422,6 +635,7 @@
     sortButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
     clearOptionsButton.disabled = controlsDisabled || state.options.length === 0;
     resetSettingsButton.disabled = controlsDisabled;
+    manualSaveButton.disabled = controlsDisabled;
     const hasResult = resultValue.textContent !== "まだ決まっていません";
     imageButton.disabled = controlsDisabled || !hasResult;
     videoButton.disabled = controlsDisabled || !hasResult || state.options.length < MIN_OPTIONS_TO_SPIN || !supportsVideoExport();
@@ -434,6 +648,8 @@
     renderWheel();
     removeWinner.checked = state.removeWinner;
     needleWobble.checked = state.needleWobble;
+    savesEnabled.checked = state.saveEnabled;
+    savedData.hidden = !state.saveEnabled;
     wheelCard.classList.toggle("wobble-enabled", state.needleWobble);
     speedButtons.forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.speed === state.spinSpeed));
@@ -442,6 +658,7 @@
     clearHistoryOnReset.checked = state.clearHistoryOnReset;
     historyCard.hidden = !state.historyEnabled;
     renderHistory();
+    renderSaves();
     spinButton.disabled = spinning || exporting !== "" || state.options.length < MIN_OPTIONS_TO_SPIN;
     const spinLabel = spinButton.querySelector("span:last-child");
     spinLabel.textContent = spinning ? "回転中" : state.options.length < MIN_OPTIONS_TO_SPIN ? "不足" : resultValue.textContent === "まだ決まっていません" ? "回す" : "もう一度";
@@ -517,6 +734,7 @@
     wheelCard.classList.remove("is-spinning");
     spinning = false;
     render();
+    if (state.saveEnabled) recordAutoSave();
   }
 
   addButton.addEventListener("click", () => {
@@ -586,18 +804,26 @@
     render();
   });
 
-  resetSettingsButton.addEventListener("click", () => {
+  resetOptionsButton.addEventListener("click", () => {
     state.options = [...DEFAULT_OPTIONS];
     if (state.clearHistoryOnReset) state.history = [];
-    state.historyEnabled = false;
-    state.spinSpeed = "normal";
-    state.needleWobble = true;
-    state.removeWinner = false;
     resultValue.textContent = "まだ決まっていません";
     bulkOptions.value = "";
     optionsMessage.textContent = state.clearHistoryOnReset
-      ? "候補・設定・履歴を初期値に戻しました。"
-      : "候補と設定を初期値に戻し、履歴は保持しました。";
+      ? "候補と履歴を初期値に戻しました（設定は保持）。"
+      : "候補を初期値に戻しました（設定は保持）。";
+    render();
+  });
+
+  resetSettingsButton.addEventListener("click", () => {
+    state.historyEnabled = false;
+    state.clearHistoryOnReset = true;
+    state.spinSpeed = "normal";
+    state.needleWobble = true;
+    state.removeWinner = false;
+    state.saveEnabled = false;
+    bulkOptions.value = "";
+    optionsMessage.textContent = "設定を初期値に戻しました。";
     render();
   });
 
@@ -619,6 +845,13 @@
   needleWobble.addEventListener("change", () => {
     state.needleWobble = needleWobble.checked;
     wheelCard.classList.toggle("wobble-enabled", state.needleWobble);
+    saveState();
+  });
+
+  savesEnabled.addEventListener("change", () => {
+    state.saveEnabled = savesEnabled.checked;
+    savedData.hidden = !state.saveEnabled;
+    if (state.saveEnabled && !saves.length) saveMessage.textContent = "回すと自動で保存されます。";
     saveState();
   });
 
@@ -648,6 +881,14 @@
     state.history = [];
     renderHistory();
     saveState();
+  });
+
+  manualSaveButton.addEventListener("click", () => {
+    if (spinning || exporting) return;
+    saves = [createSnapshot("manual"), ...saves].slice(0, MAX_SAVES);
+    saveSaves();
+    renderSaves();
+    saveMessage.textContent = "手動保存しました。";
   });
 
   imageButton.addEventListener("click", async () => {

@@ -240,7 +240,7 @@ h2 { margin: 0; font-size: 17px; letter-spacing: -.035em; }
 .utility-button:hover:not(:disabled) { border-color: #168fe2; color: #087bc9; background: #f4faff; }
 .utility-button:disabled { cursor: not-allowed; opacity: .45; }
 .utility-button.clear-options:hover:not(:disabled) { border-color: #d95762; color: #d95762; background: #fff5f5; }
-.utility-button.reset-settings { grid-column: 1 / -1; }
+.utility-button.reset-options { grid-column: 1 / -1; }
 .settings { margin-top: 18px; padding-top: 15px; border-top: 1px solid #f0eef5; }
 .settings-title { margin: 0 0 12px; color: #55565b; font-size: 13px; font-weight: 700; }
 .speed-setting { display: grid; gap: 8px; margin-bottom: 15px; }
@@ -276,6 +276,32 @@ h2 { margin: 0; font-size: 17px; letter-spacing: -.035em; }
 .export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 15px; }
 .export-progress { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: #168fe2; }
 .export-message { min-height: 15px; margin: 7px 0 0; color: #92939a; font-size: 10px; }
+
+.settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.settings-heading .settings-title { margin: 0; }
+.saved-data { margin-top: 16px; padding-top: 14px; border-top: 1px solid #ebecf0; }
+.saved-data .settings-title { margin: 0 0 8px; }
+.manual-save { width: 100%; }
+.save-message { min-height: 15px; margin: 6px 0 0; color: #92939a; font-size: 10px; }
+.save-list { display: grid; gap: 6px; max-height: 320px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-color: #c9cbd1 transparent; scrollbar-width: thin; }
+.save-item { padding: 7px 8px; border: 1px solid #e8e9ed; border-radius: 9px; background: #fafbfc; }
+.save-row { display: flex; align-items: center; gap: 7px; }
+.save-badge { flex: 0 0 auto; padding: 3px 7px; border-radius: 20px; font-size: 9px; font-weight: 700; }
+.save-badge.auto { color: #087bc9; background: #eef7ff; }
+.save-badge.manual { color: #5e6066; background: #f1f2f5; }
+.save-meta { flex: 1; min-width: 0; overflow: hidden; color: #92939a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.save-toggle, .save-restore { flex: 0 0 auto; min-height: 28px; padding: 4px 9px; font-size: 10px; }
+.save-delete { display: grid; flex: 0 0 auto; width: 26px; height: 26px; place-items: center; border: 0; border-radius: 50%; color: #96979d; background: transparent; cursor: pointer; }
+.save-delete:hover { color: #d95762; background: #fff0f1; }
+.save-delete .material-symbols-rounded { font-size: 16px; }
+.save-preview { margin-top: 7px; padding-top: 7px; border-top: 1px dashed #e3e5ea; }
+.save-preview-line { display: block; margin: 0 0 5px; color: #777980; font-size: 10px; }
+.save-preview-line:last-child { margin-bottom: 0; }
+.save-preview-options { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.save-preview-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 7px; border-radius: 20px; color: #55565b; background: #f1f2f5; font-size: 10px; }
+.save-preview-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-preview-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; }
+.empty-saves { margin: 8px 0 2px; color: #92939a; font-size: 10px; }
 
 .history-card { margin-top: 18px; padding: 19px 22px 15px; }
 .history-heading { display: flex; align-items: center; justify-content: space-between; }
