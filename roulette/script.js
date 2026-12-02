@@ -4,6 +4,8 @@
   const STORAGE_KEY = "mono-roulette-v1";
   const MAX_OPTIONS = 20;
   const MAX_OPTION_LENGTH = 32;
+  const MIN_OPTIONS_TO_SPIN = 1;
+  const MIN_OPTIONS_FOR_TOOLS = 2;
   const SPIN_DURATIONS = { slow: 8000, normal: 5200, fast: 2600 };
   const EXPORT_WIDTH = 1200;
   const EXPORT_HEIGHT = 1320;
@@ -208,7 +210,7 @@
 
   async function createWheelVideo(onProgress) {
     if (!supportsVideoExport()) throw new Error("このブラウザーは動画保存に対応していません。");
-    if (state.options.length < 2) throw new Error("動画を作るには候補を2つ以上追加してください。");
+    if (state.options.length < MIN_OPTIONS_TO_SPIN) throw new Error(`動画を作るには候補を${MIN_OPTIONS_TO_SPIN}つ以上追加してください。`);
 
     const image = await loadWheelImage();
     const { canvas, context } = createExportCanvas();
@@ -245,8 +247,7 @@
     const winnerIndex = Math.floor(Math.random() * state.options.length);
     const winner = state.options[winnerIndex];
     const startAngle = ((rotation % 360) + 360) % 360;
-    const step = 360 / state.options.length;
-    const targetAngle = (360 - ((winnerIndex + 0.5) * step % 360)) % 360;
+    const targetAngle = getTargetAngle(winnerIndex, state.options.length);
     const adjustment = (targetAngle - startAngle + 360) % 360;
     const endAngle = startAngle + 360 * 6 + adjustment;
     const duration = state.spinSpeed === "instant" ? 1400 : SPIN_DURATIONS[state.spinSpeed];
@@ -290,6 +291,37 @@
     if (!count) {
       const circle = createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: "#efedf5" });
       rotor.append(circle);
+      return;
+    }
+
+    if (count === 1) {
+      const [label] = state.options;
+      rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: COLORS[0], stroke: "#fff", "stroke-width": 3 }));
+      const loneLabel = createSvgElement("text", {
+        x: 250,
+        y: 250 - 154,
+        fill: "#fff",
+        "font-family": "'DM Sans', 'Noto Sans JP', sans-serif",
+        "font-size": 22,
+        "font-weight": 700,
+        "text-anchor": "middle",
+        "dominant-baseline": "middle",
+        "paint-order": "stroke",
+        stroke: "rgba(38, 29, 68, .14)",
+        "stroke-width": 2,
+        "stroke-linejoin": "round"
+      });
+      loneLabel.textContent = label.length > 12 ? `${label.slice(0, 11)}…` : label;
+      rotor.append(loneLabel);
+      rotor.append(createSvgElement("line", {
+        x1: 250,
+        y1: 250,
+        x2: 250,
+        y2: 250 + 238,
+        stroke: "#fff",
+        "stroke-width": 3
+      }));
+      rotor.append(createSvgElement("circle", { cx: 250, cy: 250, r: 238, fill: "none", stroke: "#fff", "stroke-width": 8 }));
       return;
     }
 
@@ -385,14 +417,14 @@
     addButton.disabled = controlsDisabled || state.options.length >= MAX_OPTIONS;
     bulkOptions.disabled = controlsDisabled;
     bulkAddButton.disabled = controlsDisabled || state.options.length >= MAX_OPTIONS;
-    shuffleButton.disabled = controlsDisabled || state.options.length < 2;
-    removeDuplicatesButton.disabled = controlsDisabled || state.options.length < 2;
-    sortButton.disabled = controlsDisabled || state.options.length < 2;
+    shuffleButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
+    removeDuplicatesButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
+    sortButton.disabled = controlsDisabled || state.options.length < MIN_OPTIONS_FOR_TOOLS;
     clearOptionsButton.disabled = controlsDisabled || state.options.length === 0;
     resetSettingsButton.disabled = controlsDisabled;
     const hasResult = resultValue.textContent !== "まだ決まっていません";
     imageButton.disabled = controlsDisabled || !hasResult;
-    videoButton.disabled = controlsDisabled || !hasResult || state.options.length < 2 || !supportsVideoExport();
+    videoButton.disabled = controlsDisabled || !hasResult || state.options.length < MIN_OPTIONS_TO_SPIN || !supportsVideoExport();
     imageButton.textContent = spinning ? "回転中…" : exporting === "image" ? "作成中…" : "画像にする";
     videoButton.textContent = spinning ? "回転中…" : exporting === "video" ? "作成中…" : "動画にする";
   }
@@ -410,11 +442,11 @@
     clearHistoryOnReset.checked = state.clearHistoryOnReset;
     historyCard.hidden = !state.historyEnabled;
     renderHistory();
-    spinButton.disabled = spinning || exporting !== "" || state.options.length < 2;
+    spinButton.disabled = spinning || exporting !== "" || state.options.length < MIN_OPTIONS_TO_SPIN;
     const spinLabel = spinButton.querySelector("span:last-child");
-    spinLabel.textContent = spinning ? "回転中" : state.options.length < 2 ? "候補不足" : resultValue.textContent === "まだ決まっていません" ? "回す" : "もう一度";
-    spinButton.setAttribute("aria-label", spinning ? "ルーレットが回転中です" : state.options.length < 2 ? "候補を2つ以上追加してください" : resultValue.textContent === "まだ決まっていません" ? "ルーレットを回す" : "もう一度ルーレットを回す");
-    if (!spinning && state.options.length < 2) spinHint.textContent = "回すには選択肢を2つ以上追加してください";
+    spinLabel.textContent = spinning ? "回転中" : state.options.length < MIN_OPTIONS_TO_SPIN ? "不足" : resultValue.textContent === "まだ決まっていません" ? "回す" : "もう一度";
+    spinButton.setAttribute("aria-label", spinning ? "ルーレットが回転中です" : state.options.length < MIN_OPTIONS_TO_SPIN ? `選択肢が不足しています。${MIN_OPTIONS_TO_SPIN}つ以上追加してください` : resultValue.textContent === "まだ決まっていません" ? "ルーレットを回す" : "もう一度ルーレットを回す");
+    if (!spinning && state.options.length < MIN_OPTIONS_TO_SPIN) spinHint.textContent = `選択肢が不足しています（${MIN_OPTIONS_TO_SPIN}つ以上必要です）`;
     else if (!spinning) spinHint.textContent = "ボタンを押してスタート";
     saveState();
   }
@@ -437,8 +469,14 @@
     document.getElementById("clear-history").disabled = state.history.length === 0;
   }
 
+  function getTargetAngle(winnerIndex, count) {
+    if (count <= 1) return Math.random() * 360;
+    const step = 360 / count;
+    return (360 - ((winnerIndex + 0.5) * step % 360)) % 360;
+  }
+
   function spin() {
-    if (spinning || state.options.length < 2) return;
+    if (spinning || state.options.length < MIN_OPTIONS_TO_SPIN) return;
     spinning = true;
     spinButton.disabled = true;
     spinButton.querySelector("span:last-child").textContent = "回転中";
@@ -447,9 +485,8 @@
     renderOptions();
 
     const winnerIndex = Math.floor(Math.random() * state.options.length);
-    const step = 360 / state.options.length;
-    const targetAngle = (360 - ((winnerIndex + 0.5) * step % 360)) % 360;
     const currentAngle = ((rotation % 360) + 360) % 360;
+    const targetAngle = getTargetAngle(winnerIndex, state.options.length);
     const adjustment = (targetAngle - currentAngle + 360) % 360;
 
     if (state.spinSpeed === "instant") {
