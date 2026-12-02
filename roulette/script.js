@@ -676,6 +676,16 @@
   const hostname = window.location.hostname;
   const footerElement = document.getElementById("footer-copy");
   const yearDisplay = currentYear > baseYear ? `${baseYear} ~ ${currentYear}` : baseYear;
+  if (
+    hostname === "hamuzon.github.io" ||
+    hostname.endsWith(".hamuzon.github.io") ||
+    hostname === "hamuzon-jp.f5.si"
+  ) {
+    document.title = "ルーレット / Roulette @hamuzon";
+  } else if (hostname === "hamusata.f5.si" || hostname.endsWith(".hamusata.f5.si")) {
+    document.title = "ルーレット / Roulette @hamusata";
+  }
+
   let copyrightContent = `&copy; ${yearDisplay} Roulette`;
 
   if (hostname === "hamuzon.github.io") {
