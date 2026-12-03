@@ -104,11 +104,13 @@
 
   function normalizeVolume(value) {
     const numeric = Number(value);
-    return Number.isFinite(numeric) ? Math.max(0, Math.min(100, Math.round(numeric))) : 100;
+    return Number.isFinite(numeric) ? Math.max(0, Math.min(100, Math.round(numeric))) : 50;
   }
 
   function volumeScale() {
-    return Math.pow(normalizeVolume(state.volume) / 100, 1.5);
+    const volume = normalizeVolume(state.volume) / 100;
+    if (volume >= 0.5) return 0.955 + ((volume - 0.5) / 0.5) * (1.35 - 0.955);
+    return 0.955 * Math.pow(volume / 0.5, 1.5);
   }
 
   function updateSoundVolumeUI() {
@@ -169,7 +171,7 @@
     oscillator.frequency.setValueAtTime(640, now);
     oscillator.frequency.exponentialRampToValueAtTime(920, now + 0.03);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.012 * scale, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.022 * scale, now + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
     oscillator.connect(gain).connect(context.destination);
     oscillator.start(now);
@@ -190,7 +192,7 @@
     filter.frequency.value = 1700 + Math.random() * 700;
     filter.Q.value = 1.1;
     const gain = context.createGain();
-    gain.gain.setValueAtTime(0.028 * scale * (1 - progress * 0.55), now);
+    gain.gain.setValueAtTime(1 * scale * (1 - progress * 0.55), now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
     source.connect(filter).connect(gain).connect(context.destination);
     source.start(now);
@@ -211,7 +213,7 @@
       oscillator.type = "sine";
       oscillator.frequency.setValueAtTime(frequency, start);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.011 * scale, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.5 * scale, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.38);
       oscillator.connect(gain).connect(context.destination);
       oscillator.start(start);
@@ -260,7 +262,7 @@
     } catch (error) {
       console.warn("ルーレットの保存データを読み込めませんでした。", error);
     }
-    return { options: [...DEFAULT_OPTIONS], colors: defaultColors(DEFAULT_OPTIONS.length), weights: DEFAULT_OPTIONS.map(() => 1), history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false, soundEnabled: true, volume: 100 };
+    return { options: [...DEFAULT_OPTIONS], colors: defaultColors(DEFAULT_OPTIONS.length), weights: DEFAULT_OPTIONS.map(() => 1), history: [], historyEnabled: false, clearHistoryOnReset: true, spinSpeed: "normal", needleWobble: true, removeWinner: false, saveEnabled: false, soundEnabled: true, volume: 50 };
   }
 
   function saveState() {
@@ -1209,7 +1211,7 @@
     state.removeWinner = false;
     state.saveEnabled = false;
     state.soundEnabled = true;
-    state.volume = 100;
+    state.volume = 50;
     bulkOptions.value = "";
     optionsMessage.textContent = "設定を初期値に戻しました。";
     render();
