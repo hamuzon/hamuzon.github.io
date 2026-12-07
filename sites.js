@@ -67,7 +67,6 @@ const sitesData = {
     { href: "https://hamuzon.github.io/QR/", text: "🔳QR 🔗 - Hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/omikuji/", text: "🍀おみくじ🔮 - Hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/dice/", text: "🎲サイコロ🎯 - Hamuzon", openInSameTab: true },
-    { href: "https://hamuzon.github.io/Short-Link/", text: "🔗Short link creation service🔗 - Hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/pixel-art/", text: "🎨 Pixel Drawing 🖌️ - Hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/editor/", text: "📝 ファイルエディター / File Editor - Hamuzon", openInSameTab: true },
     { href: "https://hamuzon.github.io/discord-tools/", text: "📱 Discord Tools 🖥️ / - Hamuzon", openInSameTab: true },
