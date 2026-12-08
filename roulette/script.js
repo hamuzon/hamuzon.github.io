@@ -25,6 +25,24 @@
   ];
   const DEFAULT_OPTIONS = ["ランチ", "カフェ", "おうち", "おでかけ", "散歩", "休憩"];
   const COLORS = ["#ff6578", "#f7a900", "#ffdc4d", "#7fe5ae", "#72d6ec", "#6e91e5", "#a77be6", "#ee79b0", "#ff9d4d", "#78c7a6", "#78a3e8", "#e99b9b"];
+  const RANDOM_POOL_SIZE = 1024;
+  const randomPool = new Uint32Array(RANDOM_POOL_SIZE);
+  let randomPoolIndex = RANDOM_POOL_SIZE;
+
+  function random() {
+    if (randomPoolIndex >= RANDOM_POOL_SIZE) {
+      if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+        crypto.getRandomValues(randomPool);
+      } else {
+        for (let index = 0; index < RANDOM_POOL_SIZE; index += 1) {
+          randomPool[index] = Math.floor(Math.random() * 4294967296);
+        }
+      }
+      randomPoolIndex = 0;
+    }
+    return randomPool[randomPoolIndex++] / 4294967296;
+  }
+
   const svgNS = "http://www.w3.org/2000/svg";
   const wheel = document.getElementById("wheel");
   const rotor = document.getElementById("wheel-rotor");
@@ -76,6 +94,7 @@
   let rotation = 0;
   let spinning = false;
   let exporting = "";
+  let lastSpin = null;
 
   function defaultColors(count) {
     return Array.from({ length: count }, (_, index) => COLORS[index % COLORS.length]);
@@ -153,7 +172,7 @@
     clickBuffer = context.createBuffer(1, length, context.sampleRate);
     const data = clickBuffer.getChannelData(0);
     for (let index = 0; index < length; index += 1) {
-      data[index] = (Math.random() * 2 - 1) * Math.pow(1 - index / length, 3);
+      data[index] = (random() * 2 - 1) * Math.pow(1 - index / length, 3);
     }
     return clickBuffer;
   }
@@ -189,7 +208,7 @@
     source.buffer = getClickBuffer(context);
     const filter = context.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = 1700 + Math.random() * 700;
+    filter.frequency.value = 1700 + random() * 700;
     filter.Q.value = 1.1;
     const gain = context.createGain();
     gain.gain.setValueAtTime(1 * scale * (1 - progress * 0.55), now);
@@ -284,7 +303,7 @@
           .map(item => {
             const options = item.options.filter(value => typeof value === "string").slice(0, MAX_OPTIONS).map(value => value.slice(0, MAX_OPTION_LENGTH));
             return {
-              id: typeof item.id === "string" ? item.id : `${Date.now()}-${Math.random()}`,
+              id: typeof item.id === "string" ? item.id : `${Date.now()}-${random()}`,
               type: item.type === "auto" ? "auto" : "manual",
               time: Number(item.time) || Date.now(),
               result: typeof item.result === "string" ? item.result : "",
@@ -324,7 +343,7 @@
 
   function createSnapshot(type) {
     return {
-      id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `${type}-${Date.now()}-${random().toString(36).slice(2, 7)}`,
       type,
       time: Date.now(),
       result: resultValue.textContent === "まだ決まっていません" ? "" : resultValue.textContent,
@@ -377,6 +396,7 @@
     state.soundEnabled = snapshot.settings.soundEnabled !== false;
     state.volume = normalizeVolume(snapshot.settings.volume);
     resultValue.textContent = snapshot.result || "まだ決まっていません";
+    lastSpin = null;
     bulkOptions.value = "";
     render();
     saveMessage.textContent = `${snapshot.type === "auto" ? "自動保存" : "手動保存"}のデータを復活しました。`;
@@ -497,6 +517,10 @@
     manualSaveButton.disabled = spinning || exporting !== "";
   }
 
+  function currentResult() {
+    return resultValue.textContent === "まだ決まっていません" ? "" : resultValue.textContent;
+  }
+
   function createFilenameBase() {
     const now = new Date();
     const pad = value => String(value).padStart(2, "0");
@@ -514,8 +538,8 @@
     return new Blob([new XMLSerializer().serializeToString(imageSvg)], { type: "image/svg+xml;charset=utf-8" });
   }
 
-  async function loadWheelImage() {
-    const sourceUrl = URL.createObjectURL(createWheelImageSource());
+  async function loadWheelImage(source = createWheelImageSource()) {
+    const sourceUrl = URL.createObjectURL(source);
     const image = new Image();
     try {
       await new Promise((resolve, reject) => {
@@ -617,7 +641,8 @@
     if (!supportsVideoExport()) throw new Error("このブラウザーは動画保存に対応していません。");
     if (state.options.length < MIN_OPTIONS_TO_SPIN) throw new Error(`動画を作るには候補を${MIN_OPTIONS_TO_SPIN}つ以上追加してください。`);
 
-    const image = await loadWheelImage();
+    const replay = lastSpin;
+    const image = await loadWheelImage(replay?.wheelBlob);
     const { canvas, context } = createExportCanvas();
     const stream = canvas.captureStream(30);
     let recorder;
@@ -649,10 +674,21 @@
       recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || videoFormat.mimeType }));
     });
 
-    const winnerIndex = pickWinnerIndex();
-    const winner = state.options[winnerIndex];
-    const startAngle = ((rotation % 360) + 360) % 360;
-    const targetAngle = getTargetAngle(winnerIndex);
+    const result = currentResult();
+    let winnerIndex;
+    let winner;
+    let targetAngle;
+    const startAngle = replay ? replay.startAngle : ((rotation % 360) + 360) % 360;
+    if (replay) {
+      winnerIndex = replay.winnerIndex;
+      winner = replay.winner;
+      targetAngle = replay.targetAngle;
+    } else {
+      const matchedIndex = result ? state.options.indexOf(result) : -1;
+      winnerIndex = matchedIndex >= 0 ? matchedIndex : pickWinnerIndex();
+      winner = result || state.options[winnerIndex];
+      targetAngle = getTargetAngle(winnerIndex);
+    }
     const adjustment = (targetAngle - startAngle + 360) % 360;
     const endAngle = startAngle + 360 * 6 + adjustment;
     const duration = state.spinSpeed === "instant" ? 1400 : SPIN_DURATIONS[state.spinSpeed];
@@ -1035,7 +1071,7 @@
 
   function pickWinnerIndex() {
     const total = totalWeight();
-    let ticket = Math.random() * total;
+    let ticket = random() * total;
     for (let index = 0; index < state.options.length; index += 1) {
       ticket -= weightAt(index);
       if (ticket < 0) return index;
@@ -1044,12 +1080,14 @@
   }
 
   function getTargetAngle(winnerIndex) {
-    if (state.options.length <= 1) return Math.random() * 360;
+    if (state.options.length <= 1) return random() * 360;
     const total = totalWeight();
     let before = 0;
     for (let index = 0; index < winnerIndex; index += 1) before += weightAt(index);
-    const center = before + weightAt(winnerIndex) / 2;
-    return (360 - ((center / total) * 360 % 360)) % 360;
+    const slice = weightAt(winnerIndex) / total * 360;
+    const offset = slice * (0.02 + random() * 0.96);
+    const center = before / total * 360 + offset;
+    return (360 - (center % 360)) % 360;
   }
 
   function spin() {
@@ -1065,6 +1103,13 @@
     const currentAngle = ((rotation % 360) + 360) % 360;
     const targetAngle = getTargetAngle(winnerIndex);
     const adjustment = (targetAngle - currentAngle + 360) % 360;
+    lastSpin = {
+      winnerIndex,
+      winner: state.options[winnerIndex],
+      startAngle: currentAngle,
+      targetAngle,
+      wheelBlob: createWheelImageSource()
+    };
 
     if (state.spinSpeed === "instant") {
       rotation += adjustment;
@@ -1139,7 +1184,7 @@
 
   shuffleButton.addEventListener("click", () => {
     for (let index = state.options.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
+      const swapIndex = Math.floor(random() * (index + 1));
       [state.options[index], state.options[swapIndex]] = [state.options[swapIndex], state.options[index]];
       [state.colors[index], state.colors[swapIndex]] = [state.colors[swapIndex], state.colors[index]];
       [state.weights[index], state.weights[swapIndex]] = [state.weights[swapIndex], state.weights[index]];
@@ -1186,6 +1231,7 @@
     state.colors = [];
     state.weights = [];
     resultValue.textContent = "まだ決まっていません";
+    lastSpin = null;
     optionsMessage.textContent = "候補をすべて削除しました。";
     render();
   });
@@ -1196,6 +1242,7 @@
     state.weights = DEFAULT_OPTIONS.map(() => 1);
     if (state.clearHistoryOnReset) state.history = [];
     resultValue.textContent = "まだ決まっていません";
+    lastSpin = null;
     bulkOptions.value = "";
     optionsMessage.textContent = state.clearHistoryOnReset
       ? "候補と履歴を初期値に戻しました（設定は保持）。"
