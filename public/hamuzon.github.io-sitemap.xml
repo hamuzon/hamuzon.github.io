@@ -62,7 +62,6 @@
   <url><loc>https://hamuzon.github.io/QR/steganography/</loc></url>
   <url><loc>https://hamuzon.github.io/roulette/</loc></url>
   <url><loc>https://hamuzon.github.io/Setsubun</loc></url>
-  <url><loc>https://hamuzon.github.io/Short-Link/</loc></url>
   <url><loc>https://hamuzon.github.io/short-url-qr/</loc></url>
   <url><loc>https://hamuzon.github.io/site</loc></url>
   <url><loc>https://hamuzon.github.io/spring</loc></url>
@@ -91,5 +90,7 @@
   <url><loc>https://hamuzon.github.io/winter</loc></url>
   <url><loc>https://hamuzon.github.io/yt/</loc></url>
   <url><loc>https://hamuzon.github.io/yt/text/</loc></url>
+  <url><loc>https://hamuzon.github.io/yt/text/music/</loc></url>
+  <url><loc>https://hamuzon.github.io/yt/text/shorts/</loc></url>
   <url><loc>https://hamuzon.github.io/yt/thumbnail/</loc></url>
 </urlset>
