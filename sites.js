@@ -45,7 +45,12 @@ const sitesData = {
     { href: "https://time-tools.hamusata.f5.si/alarm/", text: "⏰アラーム / Alarm 🔔  - Time tools @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/world-clock/", text: "🌍世界時計 / World Clock 🕒  - Time tools @hamusata", openInSameTab: true },
     { href: "https://time-tools.hamusata.f5.si/pomodoro/", text: "🍅ポモドーロ / Pomodoro 🍅  - Time tools @hamusata", openInSameTab: true },
-    { href: "https://hamusata.f5.si/countdown", text: "🎍 新年までのカウントダウン / New Year Countdown 🌅", openInSameTab: true }
+    { href: "https://hamusata.f5.si/countdown", text: "🎍 新年までのカウントダウン / New Year Countdown 🌅", openInSameTab: true },
+    {
+      href: "https://test-lab.hamusata.f5.si/",
+      text: "🧪 Test Lab - Hamusata",
+      openInSameTab: true
+    }
   ],
 
   hamuzonGitHubIO: [
